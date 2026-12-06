@@ -1,6 +1,7 @@
 import AppKit
 import Observation
 import SwiftUI
+import WidgetKit
 
 /// Owns collections and persistence, opens apps for the widget, and shows the AppStack window.
 @MainActor
@@ -34,7 +35,9 @@ final class AppModel {
 
     // MARK: Lifecycle
 
-    func start() {
+    /// - Parameter reloadWidgets: also ask WidgetKit to reload when the widget data is unchanged. Used
+    ///   when the user opens AppStack, so a widget that missed an earlier reload catches up.
+    func start(reloadWidgets: Bool = false) {
         isStarted = true
         switch store.load() {
         case .empty:
@@ -57,12 +60,39 @@ final class AppModel {
             pendingURL = nil
             handleURL(pending.url, completion: pending.completion)
         }
-        publishWidget()
+        publishWidget(force: reloadWidgets)
     }
 
     func stop() {
         saveTask?.cancel()
         if isStarted, hasUnsavedChanges { saveNow() }
+    }
+
+    /// Before quitting: saves changes still waiting for the 400 ms debounce and publishes them.
+    /// If that requested a widget reload, waits (at most 1 s) for a round trip to WidgetKit so the
+    /// request isn't lost when the process exits, then calls `done`. Returns false if there was
+    /// nothing to wait for (`done` is not called then).
+    func prepareForTermination(_ done: @escaping @MainActor () -> Void) -> Bool {
+        saveTask?.cancel()
+        guard isStarted, hasUnsavedChanges, saveNow().requestedReload else { return false }
+        let once = RunOnce(done)
+        Task { @MainActor in
+            _ = try? await WidgetCenter.shared.currentConfigurations()
+            once.run()
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1))
+            once.run()
+        }
+        return true
+    }
+
+    /// Menu command: saves pending changes and asks WidgetKit to reload every AppStack widget, even if
+    /// the widget data didn't change. WidgetKit decides when the widgets actually redraw.
+    func refreshWidgets() {
+        saveTask?.cancel()
+        if hasUnsavedChanges { saveNow() }
+        publishWidget(force: true)
     }
 
     // MARK: Collections
@@ -212,8 +242,9 @@ final class AppModel {
         }
     }
 
-    private func saveNow() {
-        guard !isPersistenceBlocked else { return }
+    @discardableResult
+    private func saveNow() -> WidgetPublisher.Outcome {
+        guard !isPersistenceBlocked else { return .unchanged }
         do {
             try store.save(collections)
             hasUnsavedChanges = false
@@ -226,7 +257,7 @@ final class AppModel {
                 DispatchQueue.main.async { self.showSaveFailedAlert(reason: reason) }
             }
         }
-        publishWidget()
+        return publishWidget()
     }
 
     private func showSaveFailedAlert(reason: String) {
@@ -238,9 +269,10 @@ final class AppModel {
         if let window { alert.beginSheetModal(for: window) } else { alert.runModal() }
     }
 
-    private func publishWidget() {
-        guard !headless, !isPersistenceBlocked else { return }
-        WidgetPublisher.publish(collections)
+    @discardableResult
+    private func publishWidget(force: Bool = false) -> WidgetPublisher.Outcome {
+        guard !headless, !isPersistenceBlocked else { return .unchanged }
+        return WidgetPublisher.publish(collections, force: force)
     }
 
     private func showRecoveryAlert(backup: URL) {
@@ -286,5 +318,17 @@ final class AppModel {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
         window?.makeKeyAndOrderFront(nil)
+    }
+}
+
+/// Runs an action at most once, whichever caller comes first.
+@MainActor
+final class RunOnce {
+    private var action: (@MainActor () -> Void)?
+    init(_ action: @escaping @MainActor () -> Void) { self.action = action }
+    func run() {
+        let action = self.action
+        self.action = nil
+        action?()
     }
 }

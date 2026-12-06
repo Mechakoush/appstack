@@ -332,6 +332,19 @@ struct AppModelTests {
         #expect(saved.map(\.name) == ["Work"])
     }
 
+    /// Regression: quitting within the 400 ms save debounce must not lose the change.
+    @Test func pendingChangesAreSavedBeforeQuitting() throws {
+        let store = CollectionStore(directory: try tempDir())
+        let model = AppModel(store: store, headless: true)
+        model.start()
+        let id = try #require(model.collections.first?.id)
+        model.update(id) { $0.name = "AI" }
+        _ = model.prepareForTermination {}
+        #expect(!model.hasUnsavedChanges)
+        guard case .loaded(let saved) = store.load() else { Issue.record("file not readable"); return }
+        #expect(saved.map(\.name) == ["AI"])
+    }
+
     @Test func deleteCollectionLeavesOthers() throws {
         let model = AppModel(store: CollectionStore(directory: try tempDir()), headless: true)
         let a = model.newCollection(), b = model.newCollection(), c = model.newCollection()
@@ -432,12 +445,113 @@ struct WidgetIconTests {
         #expect(WidgetPublisher.iconFileName(for: app, at: one) != WidgetPublisher.iconFileName(for: app, at: two))
     }
 
-    @Test func orphanIconsAreRemoved() throws {
+    @Test func orphanIconsAreRemovedAfterTheGracePeriod() throws {
         let dir = try tempDir()
+        let now = Date()
         let keep = WidgetShared.iconFileName(for: ["keep"])
-        let files = [keep, WidgetShared.iconFileName(for: ["old"]), "com.apple.Safari.png", ".tmp-write"]
-        for f in files { try Data("x".utf8).write(to: dir.appendingPathComponent(f)) }
-        WidgetPublisher.removeOrphanIcons(in: dir, keeping: [keep])
-        #expect(try FileManager.default.contentsOfDirectory(atPath: dir.path) == [keep])
+        let recent = WidgetShared.iconFileName(for: ["recent"])
+        let old = WidgetShared.iconFileName(for: ["old"])
+        for f in [keep, recent, old, "com.apple.Safari.png"] {
+            try Data("x".utf8).write(to: dir.appendingPathComponent(f))
+        }
+        let longAgo = now.addingTimeInterval(-2 * WidgetPublisher.orphanGracePeriod)
+        for f in [keep, old, "com.apple.Safari.png"] {
+            try FileManager.default.setAttributes([.modificationDate: longAgo], ofItemAtPath: dir.appendingPathComponent(f).path)
+        }
+        WidgetPublisher.removeOrphanIcons(in: dir, keeping: [keep],
+                                          unusedSince: now.addingTimeInterval(-WidgetPublisher.orphanGracePeriod))
+        // Referenced icons stay however old; unreferenced ones only once unused for the grace period.
+        #expect(try FileManager.default.contentsOfDirectory(atPath: dir.path).sorted() == [keep, recent].sorted())
     }
 }
+
+/// Publishing the widget data: every change must reach the snapshot and request a reload.
+@MainActor
+struct WidgetPublisherTests {
+    private struct Container {
+        let snapshot: URL
+        let icons: URL
+        var reloads = 0
+    }
+
+    private func container() throws -> Container {
+        let dir = try tempDir()
+        return Container(snapshot: dir.appendingPathComponent("widget.json"), icons: dir.appendingPathComponent("Icons"))
+    }
+
+    private func publish(_ collections: [AppCollection], to c: inout Container, force: Bool = false,
+                         now: Date = Date()) -> WidgetPublisher.Outcome {
+        var reloads = 0
+        let outcome = WidgetPublisher.publish(collections, force: force, snapshotURL: c.snapshot,
+                                              iconsURL: c.icons, now: now) { reloads += 1 }
+        c.reloads += reloads
+        return outcome
+    }
+
+    private func apps(_ names: [String]) throws -> [AppReference] {
+        let dir = try tempDir()
+        return try names.map { name in
+            let url = try makeFakeApp(in: dir, name: name, bundleID: "com.example.\(name)")
+            return try #require(AppLauncher.reference(for: url))
+        }
+    }
+
+    /// Regression: a collection with six apps showed only five in the widget.
+    @Test func everyChangeIsPublishedAndRequestsAReload() throws {
+        var c = try container()
+        let refs = try apps(["A", "B", "C", "D", "E", "F"])
+        var ai = AppCollection(name: "AI", apps: Array(refs.prefix(5)))
+        #expect(publish([ai], to: &c) == .published)
+        #expect(c.reloads == 1)
+        #expect(publish([ai], to: &c) == .unchanged)            // nothing changed: no reload
+        #expect(c.reloads == 1)
+
+        ai.insert(refs[5])                                       // add the sixth app
+        #expect(publish([ai], to: &c) == .published)
+        #expect(c.reloads == 2)
+        let published = try #require(WidgetShared.loadSnapshot(from: c.snapshot)?.collections.first)
+        #expect(published.apps.map(\.id) == ai.apps.map(\.id))
+        for app in published.apps {
+            #expect(FileManager.default.fileExists(atPath: c.icons.appendingPathComponent(app.icon).path))
+        }
+
+        ai.apps.move(fromOffsets: IndexSet(integer: 5), toOffset: 0)   // reorder
+        #expect(publish([ai], to: &c) == .published)
+        ai.remove(appID: ai.apps[1].id)                                  // remove
+        #expect(publish([ai], to: &c) == .published)
+        #expect(c.reloads == 4)
+        #expect(WidgetShared.loadSnapshot(from: c.snapshot)?.collections.first?.apps.map(\.id) == ai.apps.map(\.id))
+    }
+
+    /// Regression: after a missed reload the snapshot on disk is already current, so only a forced
+    /// reload (Refresh Widgets, or opening AppStack) can bring the widget up to date.
+    @Test func forcedReloadIsRequestedEvenWhenNothingChanged() throws {
+        var c = try container()
+        let ai = AppCollection(name: "AI", apps: try apps(["A"]))
+        _ = publish([ai], to: &c)
+        #expect(publish([ai], to: &c, force: true) == .reloaded)
+        #expect(c.reloads == 2)
+    }
+
+    @Test func failedSnapshotWriteRequestsNoReload() throws {
+        let dir = try tempDir()
+        var c = Container(snapshot: dir.appendingPathComponent("no-such-folder/widget.json"), icons: dir.appendingPathComponent("Icons"))
+        #expect(publish([AppCollection(name: "AI", apps: try apps(["A"]))], to: &c) == .failed)
+        #expect(c.reloads == 0)
+    }
+
+    /// An icon the previous snapshot used stays while an older widget timeline may still show it.
+    @Test func removedAppsIconIsKeptForTheGracePeriod() throws {
+        var c = try container()
+        let refs = try apps(["A", "B"])
+        _ = publish([AppCollection(name: "AI", apps: refs)], to: &c)
+        let iconA = try #require(WidgetShared.loadSnapshot(from: c.snapshot)?.collections.first?.apps.first?.icon)
+        let path = c.icons.appendingPathComponent(iconA).path
+        let onlyB = [AppCollection(name: "AI", apps: [refs[1]])]
+        _ = publish(onlyB, to: &c)
+        #expect(FileManager.default.fileExists(atPath: path))
+        _ = publish(onlyB, to: &c, now: Date().addingTimeInterval(2 * WidgetPublisher.orphanGracePeriod))
+        #expect(!FileManager.default.fileExists(atPath: path))
+    }
+}
+
