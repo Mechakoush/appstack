@@ -75,32 +75,21 @@ enum WidgetShared {
 
     /// Where each icon goes in the widget.
     ///
-    /// The icon size is fixed per widget size: the largest square that fits a full
-    /// `maxColumns` × `maxRows` grid with at least `spacing` between icons and at the edges. The `count` icons are
-    /// then arranged in as few rows as possible, balanced (5 apps in a 4-column widget give 3 + 2, 10 apps in 3 rows give 4 + 3 + 3),
-    /// and the free space is shared equally: the gaps between icons and at the widget's edges are the
-    /// same within each direction, and a shorter last row is centered.
+    /// The widget is a fixed `maxColumns` × `maxRows` grid, filled left to right, top to bottom. The
+    /// icon size is the largest square that keeps at least `spacing` between icons and at the edges.
+    /// The free space is then shared equally, so the columns spread over the full width and the rows
+    /// over the full height: the gaps between icons and at the edges are equal in each direction.
     static func iconLayout(count: Int, in size: CGSize, maxColumns: Int, maxRows: Int, spacing: CGFloat)
         -> (icon: CGFloat, centers: [CGPoint]) {
+        guard maxColumns > 0, maxRows > 0 else { return (0, []) }
         let n = min(max(count, 0), maxColumns * maxRows)
-        guard n > 0, maxColumns > 0, maxRows > 0 else { return (0, []) }
-        // `spacing` is kept between icons and at the edges, so gaps never get smaller than it.
         let icon = max(0, min((size.width - CGFloat(maxColumns + 1) * spacing) / CGFloat(maxColumns),
                               (size.height - CGFloat(maxRows + 1) * spacing) / CGFloat(maxRows)))
-        let rows = (n + maxColumns - 1) / maxColumns
-        let columns = (n + rows - 1) / rows
-        let hGap = (size.width - CGFloat(columns) * icon) / CGFloat(columns + 1)
-        let vGap = (size.height - CGFloat(rows) * icon) / CGFloat(rows + 1)
-        var centers: [CGPoint] = []
-        for row in 0..<rows {
-            // Spread the apps over the rows as evenly as possible (10 in 3 rows: 4, 3, 3).
-            let inRow = n / rows + (row < n % rows ? 1 : 0)
-            let rowWidth = CGFloat(inRow) * icon + CGFloat(inRow - 1) * hGap
-            let x0 = (size.width - rowWidth) / 2
-            let y = vGap + icon / 2 + CGFloat(row) * (icon + vGap)
-            for i in 0..<inRow {
-                centers.append(CGPoint(x: x0 + icon / 2 + CGFloat(i) * (icon + hGap), y: y))
-            }
+        let hGap = (size.width - CGFloat(maxColumns) * icon) / CGFloat(maxColumns + 1)
+        let vGap = (size.height - CGFloat(maxRows) * icon) / CGFloat(maxRows + 1)
+        let centers = (0..<n).map { i in
+            CGPoint(x: hGap + icon / 2 + CGFloat(i % maxColumns) * (icon + hGap),
+                    y: vGap + icon / 2 + CGFloat(i / maxColumns) * (icon + vGap))
         }
         return (icon, centers)
     }
