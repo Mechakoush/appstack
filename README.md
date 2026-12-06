@@ -63,7 +63,7 @@ Clicking an icon in the widget opens an `appstack://` link. macOS starts AppStac
 ## Known limitations
 - **No downloadable build yet** (see Install). Builds without a developer team can't share data with the widget, so they aren't published.
 - **Not notarized.** Fine for your own source build; other people would see a Gatekeeper warning.
-- **Widget clicks start AppStack briefly** (it opens the app, then quits), so they are slower than the Dock. Not measured yet; see [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+- **Widget clicks start AppStack briefly** (it opens the app, then quits). Measured: about 0.2 s to bring an already running app to the front, 0.4 s with a cold start (M4 Max; see [docs/PERFORMANCE.md](docs/PERFORMANCE.md)).
 - **The widget updates when AppStack runs.** Changes made in the window appear right away. If an app updates its icon, the widget should pick up the new one the next time AppStack opens (by design; not yet tested).
 - Widgets show at most 4 / 8 / 16 / 32 apps (small / medium / large / extra large); further apps in the collection are not shown.
 - Apple silicon and macOS 26+ only. No collection name inside the widget, by design.

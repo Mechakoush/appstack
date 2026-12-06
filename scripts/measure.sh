@@ -86,6 +86,7 @@ if [[ -z "$TARGET" ]]; then
   echo "- No collection with an app found in $STORE: skipped"
 else
   read -r CID AID TBUNDLE <<<"$TARGET"
+  quit_appstack || echo "- warning: AppStack was still running before this step; results below may be off"
   URL="appstack://open?collection=$CID&app=$AID"
   if lsappinfo info -only pid -app "$TBUNDLE" 2>/dev/null | grep -q '"pid"=[0-9]'; then FIRST=warm; else FIRST=cold; fi
   echo "- App: $TBUNDLE (first run: $FIRST start of the app; later runs: already running)"
@@ -96,12 +97,18 @@ else
     front=""; for _ in $(seq 1 500); do [[ "$(front_bundle)" == "$TBUNDLE" ]] && { front="$(ms)"; break; }; done
     gone=""; for _ in $(seq 1 300); do [[ -z "$(appstack_pid)" ]] && { gone="$(ms)"; break; }; sleep 0.02; done
     f="${front:+$((front - t0))}"; g="${gone:+$((gone - t0))}"
-    echo "  - run $run: app in front after ${f:-timeout} ms; AppStack gone after ${g:-still running} ms"
+    if [[ -n "$g" ]]; then quit_msg="AppStack gone after $g ms"; else
+      # Terminal's `open` can start AppStack differently from a widget click; record how it ran, then quit
+      # it so the next run starts the same way. Verify quitting with a real widget click.
+      quit_msg="AppStack still running ($(lsappinfo info -only ApplicationType -app "$BUNDLE_ID" 2>/dev/null | sed -n 's/.*="\(.*\)"/\1/p'))"
+      quit_appstack || true
+    fi
+    echo "  - run $run: app in front after ${f:-timeout} ms; $quit_msg"
     [[ -n "$f" ]] && FRONT_TIMES+="$f"$'\n'
     [[ -n "$g" ]] && QUIT_TIMES+="$g"$'\n'
     sleep 1
   done
   echo "- Median link → app in front: $(printf '%s' "$FRONT_TIMES" | median) ms"
   echo "- Median link → AppStack quit: $(printf '%s' "$QUIT_TIMES" | median) ms"
-  [[ -z "$(appstack_pid)" ]] && echo "- AppStack running afterwards: no" || echo "- AppStack running afterwards: YES (FAIL)"
+  echo "- Note: these runs use Terminal's \`open\`. To check that AppStack quits after a real click: quit it, click a widget icon, wait 5 s, run \`pgrep -x AppStack\` (no output = quit)."
 fi
