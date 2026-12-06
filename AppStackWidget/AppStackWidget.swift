@@ -124,23 +124,21 @@ private struct IconGrid: View {
         let apps = Array(collection.apps.prefix(columns * rows))
         let usedRows = (apps.count + columns - 1) / columns
         GeometryReader { geo in
-            let side = min(
-                (geo.size.width - CGFloat(columns - 1) * spacing) / CGFloat(columns),
-                (geo.size.height - CGFloat(rows - 1) * spacing) / CGFloat(rows))
-            VStack(spacing: spacing) {
+            let layout = WidgetShared.gridLayout(in: geo.size, columns: columns, rows: rows, spacing: spacing)
+            VStack(alignment: .leading, spacing: spacing) {
                 ForEach(0..<usedRows, id: \.self) { row in
                     HStack(spacing: spacing) {
                         ForEach(apps[(row * columns)..<min((row + 1) * columns, apps.count)]) { app in
                             Link(destination: WidgetShared.openURL(collection: collection.id, app: app.id)) {
-                                icon(app).frame(width: side, height: side)
+                                icon(app).frame(width: layout.icon, height: layout.icon)
                             }
+                            .frame(width: layout.cell.width, height: layout.cell.height)
                             .accessibilityLabel(app.name)
                         }
-                        Spacer(minLength: 0)
                     }
                 }
-                Spacer(minLength: 0)
             }
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
         }
     }
 

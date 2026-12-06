@@ -53,9 +53,15 @@ private struct CollectionDetail: View {
 
     var body: some View {
         let c = model.collection(id) ?? AppCollection(name: "")
-        Form {
+        // A List, not a Form: on macOS only List supports drag-to-reorder (onMove) and
+        // dropping files at a position (onInsert).
+        List {
             Section {
-                TextField("Name", text: model.nameBinding(id))
+                LabeledContent("Name") {
+                    TextField("Name", text: model.nameBinding(id))
+                        .labelsHidden()
+                        .multilineTextAlignment(.trailing)
+                }
             } footer: {
                 Text("Choose this name in the widget: right-click the widget › Edit “AppStack”.")
             }
@@ -68,6 +74,7 @@ private struct CollectionDetail: View {
                     AppRow(app: app) { model.removeApp(app.id, from: id) }
                 }
                 .onMove { model.moveApps(in: id, from: $0, to: $1) }
+                .onInsert(of: [.fileURL]) { index, providers in add(providers, at: index) }
                 Button("Add Applications…") { model.chooseApps(for: id) }
             } header: {
                 Text("Applications")
@@ -81,7 +88,7 @@ private struct CollectionDetail: View {
                 Text("Adding the Widget")
             }
         }
-        .formStyle(.grouped)
+        .listStyle(.inset)
         .overlay {
             if isDropTarget {
                 RoundedRectangle(cornerRadius: 10)
@@ -91,14 +98,19 @@ private struct CollectionDetail: View {
             }
         }
         .onDrop(of: [.fileURL], isTargeted: $isDropTarget) { providers in
-            Task { @MainActor in
-                var urls: [URL] = []
-                for provider in providers {
-                    if let url = await provider.loadFileURL() { urls.append(url) }
-                }
-                if model.addApps(urls, to: id) == 0 { NSSound.beep() }
-            }
+            add(providers, at: nil)
             return true
+        }
+    }
+
+    /// Adds dropped application files at `index` (nil: at the end); beeps if none were valid.
+    private func add(_ providers: [NSItemProvider], at index: Int?) {
+        Task { @MainActor in
+            var urls: [URL] = []
+            for provider in providers {
+                if let url = await provider.loadFileURL() { urls.append(url) }
+            }
+            if model.addApps(urls, to: id, at: index) == 0 { NSSound.beep() }
         }
     }
 }

@@ -73,6 +73,17 @@ enum WidgetShared {
         return digest.map { String(format: "%02x", $0) }.joined() + ".png"
     }
 
+    /// Grid geometry for the widget: the area is split into `columns` × `rows` equal cells, and each
+    /// icon is a square that fits its cell and is centered in it. Icons are therefore spread evenly
+    /// across the whole widget, also when the widget is much wider than it is tall.
+    static func gridLayout(in size: CGSize, columns: Int, rows: Int, spacing: CGFloat)
+        -> (cell: CGSize, icon: CGFloat) {
+        let cell = CGSize(
+            width: max(0, (size.width - CGFloat(columns - 1) * spacing) / CGFloat(columns)),
+            height: max(0, (size.height - CGFloat(rows - 1) * spacing) / CGFloat(rows)))
+        return (cell, min(cell.width, cell.height))
+    }
+
     /// True for names produced by `iconFileName(for:)`.
     static func isIconFileName(_ name: String) -> Bool {
         name.count == 68 && name.hasSuffix(".png")

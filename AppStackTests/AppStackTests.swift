@@ -310,6 +310,21 @@ struct WidgetSharedTests {
         #expect(!WidgetShared.isIconFileName("com.apple.Safari.png"))
     }
 
+    /// Regression: in wide widgets the icons were sized by height and packed to the left.
+    @Test func gridSpreadsIconsAcrossTheWholeWidget() {
+        let spacing: CGFloat = 8
+        for (size, columns, rows) in [(CGSize(width: 330, height: 150), 4, 2),   // medium
+                                      (CGSize(width: 150, height: 150), 2, 2),   // small
+                                      (CGSize(width: 700, height: 330), 8, 4)] { // extra large
+            let layout = WidgetShared.gridLayout(in: size, columns: columns, rows: rows, spacing: spacing)
+            let usedWidth = CGFloat(columns) * layout.cell.width + CGFloat(columns - 1) * spacing
+            let usedHeight = CGFloat(rows) * layout.cell.height + CGFloat(rows - 1) * spacing
+            #expect(abs(usedWidth - size.width) < 0.001)
+            #expect(abs(usedHeight - size.height) < 0.001)
+            #expect(layout.icon == min(layout.cell.width, layout.cell.height))
+        }
+    }
+
     @Test func snapshotRoundTrip() throws {
         let snap = WidgetSnapshot(collections: [
             .init(id: UUID(), name: "Work", apps: [.init(id: UUID(), name: "Safari", icon: "com.apple.Safari.png")]),
