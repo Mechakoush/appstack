@@ -19,6 +19,9 @@ final class AppModel {
     @ObservationIgnored private let headless: Bool
     /// Widget link received before collections were loaded.
     @ObservationIgnored private var pendingURL: (url: URL, completion: @MainActor () -> Void)?
+    /// True while `collections` differ from the saved file. Quitting writes only then, so a widget
+    /// click (which starts and quits AppStack) doesn't rewrite the file and republish every time.
+    @ObservationIgnored private var hasUnsavedChanges = false
 
     init(store: CollectionStore = CollectionStore(), headless: Bool = false) {
         self.store = store
@@ -39,22 +42,25 @@ final class AppModel {
             collections = loaded
         case .recovered(let backup):
             collections = [AppCollection(name: "Collection 1")]
+            hasUnsavedChanges = true   // write a fresh, readable file next to the backup
             if !headless { DispatchQueue.main.async { self.showRecoveryAlert(backup: backup) } }
         case .unavailable(let reason):
             collections = []
             isPersistenceBlocked = true
             if !headless { DispatchQueue.main.async { self.showUnavailableAlert(reason: reason) } }
         }
-        publishWidget()
+        // A widget click that started AppStack is handled first, so publishing (which reads every
+        // app's Info.plist and may draw icons) doesn't delay opening the app.
         if let pending = pendingURL {
             pendingURL = nil
             handleURL(pending.url, completion: pending.completion)
         }
+        publishWidget()
     }
 
     func stop() {
         saveTask?.cancel()
-        if isStarted { saveNow() }
+        if isStarted, hasUnsavedChanges { saveNow() }
     }
 
     // MARK: Collections
@@ -98,7 +104,7 @@ final class AppModel {
     func confirmDelete(_ id: UUID) {
         guard let c = collection(id) else { return }
         let alert = NSAlert()
-        alert.messageText = "Delete “\(c.name)”?"
+        alert.messageText = "Delete “\(c.displayName)”?"
         alert.informativeText = "Widgets showing it will show another collection. The applications themselves are not affected."
         alert.addButton(withTitle: "Delete")
         alert.addButton(withTitle: "Cancel")
@@ -195,6 +201,7 @@ final class AppModel {
     // MARK: Persistence
 
     private func scheduleSave() {
+        hasUnsavedChanges = true
         saveTask?.cancel()
         saveTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(400))
@@ -207,6 +214,7 @@ final class AppModel {
         guard !isPersistenceBlocked else { return }
         do {
             try store.save(collections)
+            hasUnsavedChanges = false
         } catch {
             NSLog("AppStack: failed to save collections: \(error.localizedDescription)")
         }

@@ -38,6 +38,13 @@ struct AppCollection: Codable, Identifiable, Hashable {
         self.apps = apps
     }
 
+    /// Name shown in the window and in the widget's Edit sheet. A name the user cleared would
+    /// otherwise show as an empty, hard-to-click row.
+    var displayName: String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "Untitled Collection" : trimmed
+    }
+
     /// Removes duplicate apps (same app may appear in different collections, not twice in one).
     mutating func normalize() {
         var seen: [AppReference] = []
