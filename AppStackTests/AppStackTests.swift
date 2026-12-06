@@ -311,18 +311,43 @@ struct WidgetSharedTests {
     }
 
     /// Regression: in wide widgets the icons were sized by height and packed to the left.
-    @Test func gridSpreadsIconsAcrossTheWholeWidget() {
+    @Test func iconsAreSpreadEvenlyForEveryCount() {
         let spacing: CGFloat = 8
-        for (size, columns, rows) in [(CGSize(width: 330, height: 150), 4, 2),   // medium
-                                      (CGSize(width: 150, height: 150), 2, 2),   // small
+        for (size, columns, rows) in [(CGSize(width: 150, height: 150), 2, 2),   // small
+                                      (CGSize(width: 330, height: 150), 4, 2),   // medium
+                                      (CGSize(width: 330, height: 330), 4, 4),   // large
                                       (CGSize(width: 700, height: 330), 8, 4)] { // extra large
-            let layout = WidgetShared.gridLayout(in: size, columns: columns, rows: rows, spacing: spacing)
-            let usedWidth = CGFloat(columns) * layout.cell.width + CGFloat(columns - 1) * spacing
-            let usedHeight = CGFloat(rows) * layout.cell.height + CGFloat(rows - 1) * spacing
-            #expect(abs(usedWidth - size.width) < 0.001)
-            #expect(abs(usedHeight - size.height) < 0.001)
-            #expect(layout.icon == min(layout.cell.width, layout.cell.height))
+            for count in 1...(columns * rows) {
+                let layout = WidgetShared.iconLayout(count: count, in: size, maxColumns: columns,
+                                                     maxRows: rows, spacing: spacing)
+                #expect(layout.centers.count == count)
+                #expect(layout.icon > 0)
+                let half = layout.icon / 2
+                // Every icon is fully inside the widget.
+                for c in layout.centers {
+                    #expect(c.x - half >= -0.001 && c.x + half <= size.width + 0.001)
+                    #expect(c.y - half >= -0.001 && c.y + half <= size.height + 0.001)
+                }
+                // Rows are horizontally centered with equal gaps, and the rows are centered vertically.
+                let rowsByY = Dictionary(grouping: layout.centers, by: { ($0.y * 1000).rounded() })
+                let ys = rowsByY.keys.sorted()
+                for y in ys {
+                    let xs = rowsByY[y]!.map(\.x).sorted()
+                    #expect(abs((xs.first! - half) - (size.width - xs.last! - half)) < 0.001)
+                    for (a, b) in zip(xs, xs.dropFirst()) {
+                        #expect(b - a >= layout.icon + spacing - 0.001)
+                        #expect(abs((b - a) - (xs[1] - xs[0])) < 0.001)
+                    }
+                }
+                let top = ys.first! / 1000 - half, bottom = size.height - (ys.last! / 1000 + half)
+                #expect(abs(top - bottom) < 0.01)
+                // Balanced rows: no row differs from another by more than one icon.
+                let counts = rowsByY.values.map(\.count)
+                #expect(counts.max()! - counts.min()! <= 1)
+            }
         }
+        #expect(WidgetShared.iconLayout(count: 0, in: CGSize(width: 100, height: 100),
+                                        maxColumns: 2, maxRows: 2, spacing: 8).centers.isEmpty)
     }
 
     @Test func snapshotRoundTrip() throws {

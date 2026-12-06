@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 ### Fixed
-- Widget icons are spread evenly across the whole widget instead of being packed to the left in wide sizes.
+- Widget icons are spread evenly over the whole widget for any number of apps: equal gaps, balanced rows, and the group centered, instead of being packed into the top-left corner.
 - Drag to reorder apps in the AppStack window now works. Apps dragged in from Finder can also be dropped at a specific position in the list.
 
 ## [0.1.1] - 2026-12-06
