@@ -12,7 +12,7 @@ enum AppStackMain {
     static func main() {
         let app = NSApplication.shared
         app.delegate = delegate
-        app.mainMenu = MainMenu.make()
+        app.mainMenu = MainMenu.make(target: delegate)
         app.run()
     }
 }
@@ -35,9 +35,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard !isRunningTests else { return }
-        model.start()
-
         let launchedNormally = (notification.userInfo?[NSApplication.launchIsDefaultUserInfoKey] as? Bool) ?? true
+        // Opening AppStack also re-requests a widget reload, so widgets that missed one catch up.
+        // Not on a widget click: those reloads would count against WidgetKit's refresh budget.
+        model.start(reloadWidgets: launchedNormally)
+
         if launchedNormally {
             // Launch at login was removed before the first public release; clean up an old
             // registration. Not on the widget-click path, where this system query would add latency.
@@ -76,19 +78,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         !isRunningTests
     }
 
+    /// Flushes unsaved changes and lets the widget reload request reach WidgetKit before exiting.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard !isRunningTests else { return .terminateNow }
+        let waiting = model.prepareForTermination { NSApp.reply(toApplicationShouldTerminate: true) }
+        return waiting ? .terminateLater : .terminateNow
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         model.stop()
+    }
+
+    @objc func refreshWidgets(_ sender: Any?) {
+        model.refreshWidgets()
     }
 }
 
 /// Standard menus for the AppStack window (shown only while the window is open).
 @MainActor
 enum MainMenu {
-    static func make() -> NSMenu {
+    static func make(target: AppDelegate) -> NSMenu {
         let main = NSMenu()
 
         let appMenu = NSMenu()
         appMenu.addItem(withTitle: "About AppStack", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        appMenu.addItem(.separator())
+        let refresh = appMenu.addItem(withTitle: "Refresh Widgets", action: #selector(AppDelegate.refreshWidgets(_:)), keyEquivalent: "r")
+        refresh.target = target
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "Hide AppStack", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         appMenu.addItem(.separator())

@@ -37,8 +37,16 @@ enum WidgetShared {
     static var snapshotURL: URL? { containerURL?.appendingPathComponent("widget.json") }
     static var iconsURL: URL? { containerURL?.appendingPathComponent("Icons", isDirectory: true) }
 
+    /// How often WidgetKit may rebuild the widget's timeline on its own, as a safety net in case a
+    /// reload request from the app was missed. WidgetKit decides the exact time; the app doesn't poll.
+    static let fallbackRefreshInterval: TimeInterval = 60 * 60
+
     static func loadSnapshot() -> WidgetSnapshot? {
-        guard let url = snapshotURL, let data = try? Data(contentsOf: url) else { return nil }
+        snapshotURL.flatMap(loadSnapshot(from:))
+    }
+
+    static func loadSnapshot(from url: URL) -> WidgetSnapshot? {
+        guard let data = try? Data(contentsOf: url) else { return nil }
         return try? JSONDecoder().decode(WidgetSnapshot.self, from: data)
     }
 

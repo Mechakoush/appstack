@@ -1,4 +1,5 @@
 import AppIntents
+import OSLog
 import SwiftUI
 import WidgetKit
 
@@ -71,9 +72,16 @@ struct CollectionProvider: AppIntentTimelineProvider {
     }
 
     func timeline(for configuration: SelectCollectionIntent, in context: Context) async -> Timeline<CollectionEntry> {
-        // No polling: the app reloads the timeline whenever collections change.
-        Timeline(entries: [entry(for: configuration)], policy: .never)
+        // The app requests a reload whenever collections change. In case such a request is missed,
+        // WidgetKit may also rebuild the timeline on its own after `fallbackRefreshInterval`; WidgetKit
+        // decides the exact time, and nothing in AppStack runs or polls meanwhile.
+        let current = entry(for: configuration)
+        Self.log.notice("timeline: collections=\(WidgetShared.loadSnapshot()?.collections.count ?? -1, privacy: .public) found=\(current.collection != nil, privacy: .public) apps=\(current.collection?.apps.count ?? 0, privacy: .public)")
+        return Timeline(entries: [current], policy: .after(.now.addingTimeInterval(WidgetShared.fallbackRefreshInterval)))
     }
+
+    /// Diagnostics only: counts, never names. -1 collections means the widget data couldn't be read.
+    private static let log = Logger(subsystem: "com.mechakoush.appstack", category: "widget")
 
     private func entry(for configuration: SelectCollectionIntent) -> CollectionEntry {
         let collections = WidgetShared.loadSnapshot()?.collections ?? []
