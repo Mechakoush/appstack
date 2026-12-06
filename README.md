@@ -11,7 +11,7 @@ AppStack is deliberately small: one window to manage collections, one native Wid
   <img src="docs/images/window.png" width="560" alt="The AppStack window: a list of collections on the left and the apps of the selected collection on the right">
 </p>
 
-**Status:** early development (v0.1.1). Build from source; see the [changelog](CHANGELOG.md).
+**Status:** early development (v0.1.2). Build from source; see the [changelog](CHANGELOG.md).
 
 ## Features
 - Native desktop widget in small, medium, large and extra large sizes (up to 4, 8, 16 and 32 apps).
