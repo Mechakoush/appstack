@@ -313,6 +313,25 @@ struct AppModelTests {
         #expect(AppCollection(name: " Work ").displayName == "Work")
     }
 
+    /// A failed save must not be treated as saved: the next change or quit tries again.
+    @Test(.enabled(if: getuid() != 0, "root ignores directory permissions"))
+    func failedSaveStaysUnsavedAndIsRetried() throws {
+        let dir = try tempDir()
+        let store = CollectionStore(directory: dir)
+        let model = AppModel(store: store, headless: true)
+        model.start()                                  // first launch saves "Collection 1"
+        let id = try #require(model.collections.first?.id)
+        try lockDirectory(dir)
+        model.update(id) { $0.name = "Work" }
+        model.stop()                                   // save fails: folder is read-only
+        #expect(model.hasUnsavedChanges)
+        unlockDirectory(dir)
+        model.stop()                                   // retried once writable again
+        #expect(!model.hasUnsavedChanges)
+        guard case .loaded(let saved) = store.load() else { Issue.record("file not readable"); return }
+        #expect(saved.map(\.name) == ["Work"])
+    }
+
     @Test func deleteCollectionLeavesOthers() throws {
         let model = AppModel(store: CollectionStore(directory: try tempDir()), headless: true)
         let a = model.newCollection(), b = model.newCollection(), c = model.newCollection()

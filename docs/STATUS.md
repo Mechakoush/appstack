@@ -12,8 +12,7 @@ Current version: **0.1.2** (source release). Install by building from source.
 1. Order of the launch notification and the URL event at cold start: handled both ways, and the "link arrives before loading" case has a unit test; not tested end to end.
 2. Latency of a widget click (cold start of AppStack) not measured yet: run `scripts/measure.sh` ([PERFORMANCE.md](PERFORMANCE.md)).
 3. Whether an updated app's new icon appears in the widget is untested (`NSWorkspace.icon(forFile:)` may cache).
-4. Save failures (for example, a full disk) are only logged, not shown to the user.
-5. Developer ID signing and notarization not set up yet (see DISTRIBUTION.md).
+4. Developer ID signing and notarization not set up yet (see DISTRIBUTION.md).
 
 ## Acceptance matrix (0.1.2)
 See [ACCEPTANCE.md](ACCEPTANCE.md) for the criteria.

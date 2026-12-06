@@ -5,6 +5,7 @@
 - `scripts/measure.sh` measures resting state, window CPU and memory, and widget-link launch latency on your Mac; see docs/PERFORMANCE.md.
 
 ### Fixed
+- If collections can't be saved (for example, the disk is full), AppStack now says so once, instead of only logging it, and keeps retrying with each change.
 - Clicking a widget icon no longer rewrites the collections file and the widget data each time AppStack quits; it writes only when something changed.
 - When AppStack is started by a widget click, it opens the app before refreshing the widget data, and skips an old launch-at-login check, so the app opens sooner.
 - A collection whose name was cleared shows as "Untitled Collection" instead of an empty row (in the window and the widget's Edit sheet).

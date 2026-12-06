@@ -21,7 +21,9 @@ final class AppModel {
     @ObservationIgnored private var pendingURL: (url: URL, completion: @MainActor () -> Void)?
     /// True while `collections` differ from the saved file. Quitting writes only then, so a widget
     /// click (which starts and quits AppStack) doesn't rewrite the file and republish every time.
-    @ObservationIgnored private var hasUnsavedChanges = false
+    @ObservationIgnored private(set) var hasUnsavedChanges = false
+    /// A failed save is reported once per session, so the user knows changes aren't being kept.
+    @ObservationIgnored private var hasReportedSaveFailure = false
 
     init(store: CollectionStore = CollectionStore(), headless: Bool = false) {
         self.store = store
@@ -216,9 +218,24 @@ final class AppModel {
             try store.save(collections)
             hasUnsavedChanges = false
         } catch {
+            // Changes stay marked unsaved, so the next edit or quit tries again.
             NSLog("AppStack: failed to save collections: \(error.localizedDescription)")
+            if !headless, !hasReportedSaveFailure, isWindowVisible {
+                hasReportedSaveFailure = true
+                let reason = error.localizedDescription
+                DispatchQueue.main.async { self.showSaveFailedAlert(reason: reason) }
+            }
         }
         publishWidget()
+    }
+
+    private func showSaveFailedAlert(reason: String) {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "AppStack can’t save your collections."
+        alert.informativeText = "Your latest changes aren’t saved yet. AppStack will try again with your next change. Check that there is free disk space and that you can write to \(store.directory.path).\n\n\(reason)"
+        alert.addButton(withTitle: "OK")
+        if let window { alert.beginSheetModal(for: window) } else { alert.runModal() }
     }
 
     private func publishWidget() {
