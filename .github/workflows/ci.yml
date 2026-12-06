@@ -1,0 +1,51 @@
+# Runs the unit tests and an ad hoc Release build for every pull request and every push to main.
+# Read-only token, no secrets, actions pinned to full commit SHAs.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Select newest Xcode (macOS 26 SDK or later)
+        run: |
+          XCODE="$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1)"
+          echo "Using $XCODE"
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+          SDK="$(xcrun --sdk macosx --show-sdk-version)"
+          if [ "${SDK%%.*}" -lt 26 ]; then echo "::error::macOS SDK $SDK is older than 26"; exit 1; fi
+
+      - name: Unit tests (ad hoc signed)
+        run: |
+          set -o pipefail
+          mkdir -p build
+          xcodebuild test -project AppStack.xcodeproj -scheme AppStack \
+            -destination 'platform=macOS,arch=arm64' -derivedDataPath build/ci \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
+            2>&1 | tee build/ci-test.log | grep -E "error:|warning:|Test run|recorded an issue|TEST (SUCCEEDED|FAILED)" || true
+          grep -q "TEST SUCCEEDED" build/ci-test.log
+
+      - name: Release build (arm64, ad hoc)
+        run: |
+          xcodebuild build -project AppStack.xcodeproj -scheme AppStack -configuration Release \
+            -destination 'platform=macOS,arch=arm64' -derivedDataPath build/ci ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= -quiet
+          codesign --verify --deep --strict build/ci/Build/Products/Release/AppStack.app

@@ -1,0 +1,16 @@
+# Xcode
+DerivedData/
+build/
+*.xcuserstate
+xcuserdata/
+.DS_Store
+.swiftpm/
+.build/
+*.app
+*.dmg
+
+
+# Release output (never commit binaries)
+dist/
+*.zip
+*.sha256
