@@ -1,7 +1,7 @@
 # Security policy
 
 ## Supported versions
-Only the latest release receives fixes. AppStack is in early prerelease (0.x).
+Only the latest release receives fixes. AppStack is in early development (0.x).
 
 ## Reporting a vulnerability
 Please **do not open a public issue** for security problems.
@@ -16,4 +16,4 @@ You should get an acknowledgement within 7 days. This is a one-person, spare-tim
 - **The app is not sandboxed**, because it must open applications from any location the user chooses. It only opens apps the user explicitly added to a collection.
 - **The widget extension is sandboxed.** It reads only the shared snapshot and icons.
 - **`appstack://open?collection=<id>&app=<id>` links** are accepted from any source (any app or web page can open a custom URL). They can only open an app that is already in one of your collections, identified by random IDs, and they never add, change or remove anything.
-- Releases are **not notarized**; verify downloads with the published SHA-256 checksum.
+- **No binaries are published.** AppStack is distributed as source and built with your own signing identity. Prebuilt downloads will come only with Developer ID signing and notarization; they will be published with a SHA-256 checksum.

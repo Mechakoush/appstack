@@ -61,38 +61,35 @@ Clicking an icon in the widget opens an `appstack://` link. macOS starts AppStac
 - Details: [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md).
 
 ## Known limitations
-- **No downloadable build yet** (see Install).
-- Each click on a widget icon briefly starts AppStack, so opening an app from the widget is slightly slower than from the Dock (not yet measured).
-- Widgets show at most 4 / 8 / 16 / 32 apps depending on size; further apps in the collection are not shown.
-- Apple silicon and macOS 26+ only.
-- No collection name inside the widget, by design.
+- **No downloadable build yet** (see Install). Builds without a developer team can't share data with the widget, so they aren't published.
+- **Not notarized.** Fine for your own source build; other people would see a Gatekeeper warning.
+- **Widget clicks start AppStack briefly** (it opens the app, then quits), so they are slower than the Dock. Not measured yet; see [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+- **The widget updates when AppStack runs.** Changes made in the window appear right away. If an app updates its icon, the widget should pick up the new one the next time AppStack opens (by design; not yet tested).
+- Widgets show at most 4 / 8 / 16 / 32 apps (small / medium / large / extra large); further apps in the collection are not shown.
+- Apple silicon and macOS 26+ only. No collection name inside the widget, by design.
 
-## Build from source
-Requirements: macOS 26+, Xcode 26+ (`sudo xcode-select -s /Applications/Xcode.app`), and an Apple ID signed in to Xcode (a free one is enough) with an Apple Development certificate (Xcode › Settings › Accounts). The scripts detect your team from that certificate, or use the `APPSTACK_TEAM_ID` environment variable.
+## FAQ
+**Why is there no download?** The widget reads its data through an App Group, which macOS grants only to apps signed by a developer team. A downloadable build needs Developer ID signing and notarization (a paid Apple Developer membership). Until then, building from source with a free Apple ID is the way to install.
 
-```bash
-scripts/build.sh                      # unit tests + Release build → build/Release/AppStack.app
-```
-```bash
-scripts/build.sh --install --open     # ...copy to /Applications and launch
-```
-```bash
-scripts/build.sh --install --replace  # replace an existing install (old copy kept in build/backups/)
-```
-```bash
-scripts/verify_install.sh             # signature, widget registration, Spotlight indexing
-```
-Or open `AppStack.xcodeproj` in Xcode, choose your team under **Signing & Capabilities** for the AppStack and AppStackWidget targets, and press ⌘R (run) or ⌘U (test).
+**Does AppStack run in the background?** No. Nothing runs at rest. A widget click starts AppStack invisibly; it opens the app and quits.
 
-## Making a release
-See [docs/RELEASING.md](docs/RELEASING.md).
+**Does it collect any data or use the network?** No network access, analytics or accounts. Everything stays in two local files; see Privacy.
+
+**Can I show the collection name, labels or a custom background in the widget?** No. The widget shows only the apps' own icons, and macOS draws the widget background. That's the design, not a missing feature.
+
+**The widget looks out of date after I updated AppStack.** Remove the widget and add it again; if that doesn't help, log out and back in. macOS caches widget extensions.
+
+**How do I add more apps than the widget shows?** Use a bigger widget size, or split the apps into two collections and add two widgets.
+
+## Maintaining and releases
+See [docs/MAINTAINING.md](docs/MAINTAINING.md) (triage, versions, releases, testing, privacy) and [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Contributing and security
 - [CONTRIBUTING.md](CONTRIBUTING.md): scope, code style and how to send changes.
 - [SECURITY.md](SECURITY.md): how to report a vulnerability privately.
 
 ## Documentation
-[Product](docs/PRODUCT.md) · [Design](docs/DESIGN.md) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [Acceptance](docs/ACCEPTANCE.md) · [Status](docs/STATUS.md) · [Performance](docs/PERFORMANCE.md) · [Distribution](docs/DISTRIBUTION.md) · [Releasing](docs/RELEASING.md)
+[Product](docs/PRODUCT.md) · [Design](docs/DESIGN.md) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [Acceptance](docs/ACCEPTANCE.md) · [Status](docs/STATUS.md) · [Performance](docs/PERFORMANCE.md) · [Distribution](docs/DISTRIBUTION.md) · [Releasing](docs/RELEASING.md) · [Maintaining](docs/MAINTAINING.md)
 
 ## Stack
 Swift, SwiftUI, AppKit, WidgetKit and App Intents. No third-party dependencies.

@@ -25,7 +25,7 @@ Thanks for your interest. AppStack is intentionally tiny, so the bar for new fea
 - UI follows Apple's Human Interface Guidelines; the widget shows only app icons (see [docs/DESIGN.md](docs/DESIGN.md)).
 
 ## Reporting bugs
-Open an issue with:
+Open an issue using the bug report form. It asks for:
 - the macOS version and Mac model
 - the AppStack version (AppStack › About AppStack)
 - what you did, what you expected and what happened
