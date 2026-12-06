@@ -1,0 +1,10 @@
+# Keeps the pinned GitHub Actions (full commit SHAs) up to date. AppStack has no other dependencies.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    labels: ["dependencies", "ci"]
+    commit-message:
+      prefix: "ci"
