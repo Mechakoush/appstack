@@ -92,7 +92,7 @@ See [docs/RELEASING.md](docs/RELEASING.md).
 - [SECURITY.md](SECURITY.md): how to report a vulnerability privately.
 
 ## Documentation
-[Product](docs/PRODUCT.md) · [Design](docs/DESIGN.md) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [Acceptance](docs/ACCEPTANCE.md) · [Status](docs/STATUS.md) · [Distribution](docs/DISTRIBUTION.md) · [Releasing](docs/RELEASING.md)
+[Product](docs/PRODUCT.md) · [Design](docs/DESIGN.md) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [Acceptance](docs/ACCEPTANCE.md) · [Status](docs/STATUS.md) · [Performance](docs/PERFORMANCE.md) · [Distribution](docs/DISTRIBUTION.md) · [Releasing](docs/RELEASING.md)
 
 ## Stack
 Swift, SwiftUI, AppKit, WidgetKit and App Intents. No third-party dependencies.
