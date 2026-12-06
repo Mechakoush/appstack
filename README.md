@@ -5,10 +5,10 @@ Native macOS desktop widgets for your app collections. Each AppStack widget show
 AppStack is deliberately small: one window to manage collections, one native WidgetKit widget, nothing running in the background, no network access.
 
 <p align="center">
-  <img src="docs/images/widget-medium.png" width="480" alt="A medium AppStack widget on the macOS desktop showing eight app icons: App Store, Calculator, Calendar, Clock, Contacts, Find My, Maps and Mail">
+  <img src="docs/images/widget-medium.png" width="480" alt="A medium AppStack widget on the macOS desktop showing five app icons in an evenly spaced grid: four in the top row, one below">
 </p>
 <p align="center">
-  <img src="docs/images/window.png" width="560" alt="The AppStack window: a list of collections on the left and the apps of the selected collection on the right">
+  <img src="docs/images/window.png" width="560" alt="The AppStack window: a list of collections on the left and the five apps of the selected collection on the right">
 </p>
 
 **Status:** early development (v0.1.2). Build from source; see the [changelog](CHANGELOG.md).
