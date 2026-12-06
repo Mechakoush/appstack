@@ -11,7 +11,7 @@ struct SettingsView: View {
             VStack(spacing: 0) {
                 List(selection: $selection) {
                     ForEach(model.collections) { c in
-                        Text(c.name).tag(c.id)
+                        Text(c.displayName).tag(c.id)
                     }
                 }
                 .listStyle(.sidebar)
@@ -43,6 +43,11 @@ struct SettingsView: View {
         }
         .frame(minWidth: 620, minHeight: 440)
         .onAppear { if selection == nil { selection = model.collections.first?.id } }
+        .onChange(of: model.collections.map(\.id)) { _, ids in
+            // After the selected collection is deleted, select another instead of showing nothing.
+            if let selection, ids.contains(selection) { return }
+            selection = ids.first
+        }
     }
 }
 

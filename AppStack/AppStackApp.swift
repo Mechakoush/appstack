@@ -35,12 +35,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard !isRunningTests else { return }
-        // Launch at login was removed in the widget-only version; clean up an old registration.
-        if SMAppService.mainApp.status == .enabled { try? SMAppService.mainApp.unregister() }
         model.start()
 
         let launchedNormally = (notification.userInfo?[NSApplication.launchIsDefaultUserInfoKey] as? Bool) ?? true
         if launchedNormally {
+            // Launch at login was removed before the first public release; clean up an old
+            // registration. Not on the widget-click path, where this system query would add latency.
+            if SMAppService.mainApp.status == .enabled { try? SMAppService.mainApp.unregister() }
             model.showWindow()
         } else {
             // Launched to open a widget link; if none arrives, show the window instead of idling invisibly.

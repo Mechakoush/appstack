@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+### Fixed
+- Clicking a widget icon no longer rewrites the collections file and the widget data each time AppStack quits; it writes only when something changed.
+- When AppStack is started by a widget click, it opens the app before refreshing the widget data, and skips an old launch-at-login check, so the app opens sooner.
+- A collection whose name was cleared shows as "Untitled Collection" instead of an empty row (in the window and the widget's Edit sheet).
+- After deleting the selected collection, the window selects another one instead of showing "No Collection Selected".
+
 ## [0.1.2] - 2026-12-06
 ### Fixed
 - Widget icons sit in a grid that spreads evenly over the whole widget (equal gaps between icons and at the edges), instead of being packed to the left.

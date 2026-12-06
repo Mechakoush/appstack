@@ -16,7 +16,7 @@ enum WidgetPublisher {
         do {
             try FileManager.default.createDirectory(at: iconsURL, withIntermediateDirectories: true)
             let snapshot = WidgetSnapshot(collections: collections.map { c in
-                WidgetSnapshot.Collection(id: c.id, name: c.name, apps: c.apps.map { app in
+                WidgetSnapshot.Collection(id: c.id, name: c.displayName, apps: c.apps.map { app in
                     let appURL = AppLauncher.resolve(app) ?? app.url
                     let file = iconFileName(for: app, at: appURL)
                     writeIconIfNeeded(appURL: appURL, to: iconsURL.appendingPathComponent(file))

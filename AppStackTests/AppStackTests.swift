@@ -271,6 +271,48 @@ struct AppModelTests {
         #expect(model.collection(a)?.apps.map(\.displayName) == ["Y", "X"])
     }
 
+    /// A widget click starts and quits AppStack. Without changes, quitting must not rewrite the file.
+    @Test func quittingWithoutChangesLeavesTheFileUntouched() throws {
+        let dir = try tempDir()
+        let store = CollectionStore(directory: dir)
+        try store.save([AppCollection(name: "Work")])
+        // Compact JSON: any rewrite by the app (pretty-printed) would change these bytes.
+        let original = try JSONEncoder().encode(StoreFile(schemaVersion: StoreFile.currentVersion,
+                                                          collections: [AppCollection(name: "Work")]))
+        try original.write(to: store.fileURL)
+        let model = AppModel(store: store, headless: true)
+        model.start()
+        model.stop()
+        #expect(try Data(contentsOf: store.fileURL) == original)
+    }
+
+    @Test func changesAreSavedWhenQuitting() throws {
+        let store = CollectionStore(directory: try tempDir())
+        try store.save([AppCollection(name: "Work")])
+        let model = AppModel(store: store, headless: true)
+        model.start()
+        let id = try #require(model.collections.first?.id)
+        model.update(id) { $0.name = "Games" }   // quit before the debounced save runs
+        model.stop()
+        guard case .loaded(let saved) = store.load() else { Issue.record("file not readable"); return }
+        #expect(saved.map(\.name) == ["Games"])
+    }
+
+    /// Cold start from a widget click: the link can arrive before the collections are loaded.
+    @Test func widgetLinkBeforeStartIsHandledOnceLoaded() throws {
+        let model = AppModel(store: CollectionStore(directory: try tempDir()), headless: true)
+        var handled = 0
+        model.handleURL(WidgetShared.openURL(collection: UUID(), app: UUID())) { handled += 1 }
+        #expect(handled == 0)
+        model.start()
+        #expect(handled == 1)   // unknown app: nothing is opened, but the link is answered
+    }
+
+    @Test func clearedNameShowsAsUntitled() {
+        #expect(AppCollection(name: "  ").displayName == "Untitled Collection")
+        #expect(AppCollection(name: " Work ").displayName == "Work")
+    }
+
     @Test func deleteCollectionLeavesOthers() throws {
         let model = AppModel(store: CollectionStore(directory: try tempDir()), headless: true)
         let a = model.newCollection(), b = model.newCollection(), c = model.newCollection()
