@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+### Added
+- `scripts/measure.sh` measures resting state, window CPU and memory, and widget-link launch latency on your Mac; see docs/PERFORMANCE.md.
+
 ## [0.1.2] - 2026-12-06
 ### Fixed
 - Widget icons sit in a grid that spreads evenly over the whole widget (equal gaps between icons and at the edges), instead of being packed to the left.
